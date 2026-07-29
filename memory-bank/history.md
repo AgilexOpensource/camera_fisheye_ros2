@@ -795,3 +795,31 @@ AI 扩展了 `fisheye-ros2` 的包级 `.gitignore`，增加对 VS Code、JetBrai
 ### 当前状态
 
 - `fisheye-ros2` 包可以作为独立工程打开，常见本地 IDE、构建、缓存和运行产物会被忽略。
+
+## 2026-07-29 13:51
+
+### 用户提示词摘要
+
+用户要求读取 memory，并按照 `/home/agilex/develop/pyAgxArm/README.md` 的格式，将 README 调整为英文在上、中文在下的结构；同时要求使用相对索引跳转，并同步更新 memory 中的 README 规范。
+
+### AI 回答摘要
+
+AI 读取了参考项目 `/home/agilex/develop/pyAgxArm/README.md`、当前 `README.md`、`memory-bank/README.md` 和 `memory-bank/readme-guidelines.md`。随后将对外 `README.md` 改为英文完整章节在上、中文完整章节在下，中间使用 `---` 分隔。英文目录增加 `[Switch to 中文](#fisheye_ros2-usb-鱼眼相机-ros2-驱动)`，中文目录增加 `[切换到 English](#fisheye_ros2-usb-fisheye-camera-ros2-driver)`，均为同文档相对锚点。
+
+AI 同步更新了 memory 中的 README 维护规范，明确后续 README 必须保持英文在上、中文在下，并在两种语言目录中使用相对锚点互相跳转。
+
+### 文件变更
+
+修改：
+
+- `src/fisheye-ros2/README.md`
+- `src/fisheye-ros2/memory-bank/README.md`
+- `src/fisheye-ros2/memory-bank/readme-guidelines.md`
+- `src/fisheye-ros2/memory-bank/progress.md`
+- `src/fisheye-ros2/memory-bank/history.md`
+
+### 当前状态
+
+- 对外 README 已采用英文上方、中文下方的双语结构。
+- README 目录中的中英文切换使用相对锚点。
+- memory 中的 README 规范已同步更新。

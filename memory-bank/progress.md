@@ -82,3 +82,12 @@
 - README 规范和文档规范中的代码优先条款已改为通用规则，不绑定具体脚本、类名或配置文件名，便于迁移到其它工程复用。
 - 已新增 `memory-bank/README.md`，说明内部资料目录用途、每个文件存储内容和维护规则。
 - 已按“功能包可作为独立工程打开”的假设扩展包级 `.gitignore`，增加 VS Code、JetBrains、虚拟环境、环境变量、本地缓存、CMake 辅助文件、rosbag 和临时文件忽略规则。
+
+## 2026-07-29
+
+- 已按 `/home/agilex/develop/pyAgxArm/README.md` 的风格，将对外 `README.md` 调整为英文在上、中文在下的双语结构。
+- 英文目录已增加 `[Switch to 中文](#fisheye_ros2-usb-鱼眼相机-ros2-驱动)` 相对锚点。
+- 中文目录已增加 `[切换到 English](#fisheye_ros2-usb-fisheye-camera-ros2-driver)` 相对锚点。
+- 中文内容保留原有用户说明结构，并同步补齐英文对应章节。
+- `memory-bank/readme-guidelines.md` 已同步记录 README 必须保持双语结构、相对锚点切换和中英文同步更新的规范。
+- `memory-bank/README.md` 已同步补充对外 README 双语结构维护规则。
