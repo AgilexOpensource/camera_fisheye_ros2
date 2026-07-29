@@ -38,13 +38,16 @@ class ReadCameraNode(Node):
         self.declare_parameter("camera_height", 480)
         self.declare_parameter("camera_width", 640)
         self.declare_parameter("camera_frame_id", default_frame)
+        self.camera_frame_id = str(
+            self.get_parameter("camera_frame_id").value
+        ).lstrip("/")
         self.declare_parameter(
             "image_topic",
-            f"/{default_frame}/color/image_raw",
+            f"/{self.camera_frame_id}/color/image_raw",
         )
         self.declare_parameter(
             "camera_info_topic",
-            f"/{default_frame}/color/camera_info",
+            f"/{self.camera_frame_id}/color/camera_info",
         )
 
         self.camera_fps = int(
@@ -56,9 +59,7 @@ class ReadCameraNode(Node):
         self.camera_width = int(
             self.get_parameter("camera_width").value
         )
-        self.camera_frame_id = str(
-            self.get_parameter("camera_frame_id").value
-        ).lstrip("/")
+        
         self.image_topic = str(
             self.get_parameter("image_topic").value
         )
