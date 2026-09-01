@@ -63,6 +63,11 @@ class CameraResolver:
 
         return self.scanner.find_by_usb_path(usb_path)
 
+    def configured_usb_path(self, alias: str) -> Optional[str]:
+        """Return the configured stable USB path for an alias."""
+        config = self.yaml.load().get(alias)
+        return config.usb_path if config is not None else None
+
     # ------------------------------------------------------------------
 
     def resolve_all(self) -> Dict[str, str]:

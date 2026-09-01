@@ -91,3 +91,22 @@
 - 中文内容保留原有用户说明结构，并同步补齐英文对应章节。
 - `memory-bank/readme-guidelines.md` 已同步记录 README 必须保持双语结构、相对锚点切换和中英文同步更新的规范。
 - `memory-bank/README.md` 已同步补充对外 README 双语结构维护规则。
+
+## 2026-09-01
+
+- `read_camera_node.py` 已改为通过 V4L2 后端和完整 `/dev/videoX` 路径打开相机，并请求 MJPG、配置分辨率和帧率。
+- 图像和 camera info 发布器已显式使用 `RELIABLE`、`VOLATILE`、深度 10 的 QoS。
+- 采集循环使用高频定时器驱动，实际读取节奏由相机出帧控制，不再按目标 FPS 二次限速。
+- 已增加可动态开关的发布端 FPS 日志，参数为 `enable_fps_log` 和 `fps_log_interval`。
+- 已增加自动重连：启动时设备离线会周期重试，连续 3 次读帧失败后释放设备并重新解析 alias。
+- 已增加 `reconnect_interval` 参数，默认 `2.0` 秒，当前 launch 已暴露该参数和 `enable_fps_log`。
+- 打开、读帧失败、重连、alias 锁冲突和 FPS 日志均包含 `usb_path`。
+- `CameraResolver` 已增加 `configured_usb_path(alias)`，支持设备离线时仍读取配置路径用于重连和日志。
+- 默认 `fisheye` 配置的 `usb_path` 已更新为 `1-10.1:1.0`。
+- README 已同步更新中英文概述、配置示例、运行参数、QoS、FPS 日志、自动重连和故障排查说明。
+- `architecture.md`、`design-document.md`、`tech-stack.md`、`implementation-plan.md` 已同步当前运行机制。
+
+## 当前验证状态
+
+- 此轮功能代码此前已通过 Python 语法检查和 `colcon build --packages-select fisheye_ros2`。
+- 已核对参数默认值、launch 暴露范围、重连阈值、QoS 和 README 中英文内容与当前代码一致。

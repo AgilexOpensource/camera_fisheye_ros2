@@ -18,6 +18,7 @@
 - `rclpy`：ROS 2 Python 节点支持。
 - `sensor_msgs`：图像消息类型。
 - `cv_bridge`：OpenCV 与 ROS 图像消息转换。
+- OpenCV V4L2 后端：按设备路径采集图像并请求 MJPG、分辨率和帧率。
 - `tf2_ros`：TF 支持。
 - `geometry_msgs`：几何消息类型。
 - `ament_index_python`：ROS 2 包资源路径查询。
@@ -43,7 +44,7 @@
 ```yaml
 cameras:
   fisheye:
-    usb_path: 1-8.1:1.0
+    usb_path: 1-10.1:1.0
     product: 'DECXIN  CAMERA: DECXIN  CAMERA'
     vendor: DECXIN_CAMERA
     vendor_id: 1bcf
@@ -58,3 +59,5 @@ cameras:
 - 将扫描、配置读写、解析逻辑拆分为独立模块。
 - 保持 ROS 2 包结构简单，便于 colcon 构建和部署。
 - 命令行工具优先满足部署和诊断需求。
+- 图像和 camera info 使用 `RELIABLE`、`VOLATILE`、深度 10 的 QoS，以匹配当前本机大图像传输需求。
+- 通过单调时钟统计发布端 FPS，通过稳定 `usb_path` 重解析设备实现自动重连。

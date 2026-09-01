@@ -18,12 +18,15 @@ CameraInfo 列表
         |                  |
         v                  v
 CameraYamlManager      CameraResolver
-        |                  |
-        v                  v
+         |                  |
+         v                  v
 config/cameras.yaml    alias -> /dev/videoX
-        |
-        v
-read_camera_node.py / ROS 2 launch / camera node
+                           |
+                           v
+                 V4L2 capture + reconnect
+                           |
+                           v
+                 Image / CameraInfo / TF
 ```
 
 ## 模块职责
@@ -74,6 +77,12 @@ read_camera_node.py / ROS 2 launch / camera node
 - 通过 `CameraResolver` 从 `config/cameras.yaml` 找到 alias 对应的 `usb_path`。
 - 扫描当前可 capture 的 DECXIN 鱼眼相机，解析实际 `/dev/videoX`。
 - 使用 OpenCV 打开相机并发布图像、camera info 和 TF。
+- 使用 V4L2 后端按完整 `/dev/videoX` 路径打开设备，并请求 MJPG、配置分辨率和帧率。
+- 图像和 camera info 使用 `RELIABLE`、`VOLATILE`、深度 10 的 QoS。
+- 启动时设备未出现会保持节点运行，并按 `reconnect_interval` 重新解析 alias。
+- 连续 3 次读帧失败后释放设备并进入重连，设备恢复后继续发布。
+- 可通过 `enable_fps_log` 和 `fps_log_interval` 输出发布端实际 FPS。
+- 打开、失败、重连和 FPS 日志携带 `usb_path`，便于定位物理连接。
 - 使用 alias 锁防止同一个 alias 被多个节点重复打开；后启动节点会退出。
 
 ## `launch/read_camera.launch.py`
@@ -85,6 +94,10 @@ read_camera_node.py / ROS 2 launch / camera node
 - `camera_height`
 - `camera_width`
 - `camera_frame_id`
+- `enable_fps_log`
+- `reconnect_interval`
+
+`fps_log_interval` 是节点参数，但当前 launch 文件未单独暴露，可通过直接运行节点或其它参数覆盖方式设置。
 
 该 launch 文件不直接传入 `cameras.yaml`，因为 `cameras.yaml` 是业务配置，不是 ROS parameter YAML。
 
@@ -104,7 +117,7 @@ read_camera_node.py / ROS 2 launch / camera node
 ```yaml
 cameras:
   fisheye:
-    usb_path: 1-8.1:1.0
+    usb_path: 1-10.1:1.0
     product: 'DECXIN  CAMERA: DECXIN  CAMERA'
     vendor: DECXIN_CAMERA
     vendor_id: 1bcf
@@ -117,6 +130,7 @@ cameras:
 - `package.xml` 声明 ROS 2 运行依赖。
 - `CMakeLists.txt` 显式安装脚本、launch 和 config。
 - `read_camera_node.py` 通过 `camera_alias` 自动解析实际 `/dev/videoX` 后再打开设备。
+- 节点不会因已配置相机暂时离线而退出，而是按间隔重试；alias 未配置或 alias 锁冲突仍会启动失败。
 - 当前源码入口以 `read_camera_node.py` 和 `read_camera.launch.py` 为准。
 
 ## 关键约束

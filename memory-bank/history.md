@@ -823,3 +823,48 @@ AI 同步更新了 memory 中的 README 维护规范，明确后续 README 必�
 - 对外 README 已采用英文上方、中文下方的双语结构。
 - README 目录中的中英文切换使用相对锚点。
 - memory 中的 README 规范已同步更新。
+
+## 2026-09-01 11:50
+
+### 用户提示词摘要
+
+用户要求按照之前建立的文档更新方案，基于当前未提交代码同步更新 `memory-bank` 和 README。
+
+### 当前未提交功能摘要
+
+- `read_camera_node.py` 使用 V4L2 后端按完整 `/dev/videoX` 路径打开设备，并请求 MJPG、配置分辨率和帧率。
+- 图像和 camera info 发布器使用 `RELIABLE`、`VOLATILE`、深度 10 的 QoS。
+- 增加发布端 FPS 统计，可通过 `enable_fps_log` 动态开关，通过 `fps_log_interval` 调整输出周期。
+- 增加启动离线和运行中断流自动重连，连续 3 次读帧失败后释放设备，并按 `reconnect_interval` 重新解析 alias。
+- `CameraResolver` 增加 `configured_usb_path(alias)`，设备离线时仍可获得配置中的稳定 USB 路径。
+- 关键运行日志统一输出 `usb_path`，打开成功日志额外输出当前设备和协商格式。
+- launch 新增 `enable_fps_log` 和 `reconnect_interval` 参数。
+- 默认 `fisheye` 的 `usb_path` 更新为 `1-10.1:1.0`。
+
+### 文档更新
+
+- README 英文和中文章节同步增加自动重连、可靠 QoS、FPS 日志、参数和故障排查说明。
+- README 扫描输出和配置示例同步当前 `usb_path: 1-10.1:1.0`。
+- `architecture.md` 更新采集、发布、断流检测和重连数据流。
+- `design-document.md` 更新设计目标、用户场景和当前范围。
+- `tech-stack.md` 更新 V4L2、QoS、FPS 统计和重连技术说明。
+- `implementation-plan.md` 增加运行稳定性增强阶段和验证要求。
+- `progress.md` 追加本轮功能和文档同步状态。
+
+### 文件变更
+
+本轮文档修改：
+
+- `README.md`
+- `memory-bank/architecture.md`
+- `memory-bank/design-document.md`
+- `memory-bank/tech-stack.md`
+- `memory-bank/implementation-plan.md`
+- `memory-bank/progress.md`
+- `memory-bank/history.md`
+
+### 验证记录
+
+- 功能代码在此前实现阶段已通过 Python 语法检查。
+- 功能代码在此前实现阶段已通过 `colcon build --packages-select fisheye_ros2`。
+- 本轮已核对文档参数、默认值、launch 暴露范围、重连阈值、QoS 和中英文内容与当前未提交代码一致，并通过 `git diff --check`。

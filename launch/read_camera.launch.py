@@ -10,6 +10,8 @@ def generate_launch_description():
     camera_height = LaunchConfiguration("camera_height")
     camera_width = LaunchConfiguration("camera_width")
     camera_frame_id = LaunchConfiguration("camera_frame_id")
+    enable_fps_log = LaunchConfiguration("enable_fps_log")
+    reconnect_interval = LaunchConfiguration("reconnect_interval")
 
     return LaunchDescription([
         DeclareLaunchArgument("camera_alias", default_value="fisheye"),
@@ -17,6 +19,8 @@ def generate_launch_description():
         DeclareLaunchArgument("camera_height", default_value="480"),
         DeclareLaunchArgument("camera_width", default_value="640"),
         DeclareLaunchArgument("camera_frame_id", default_value="camera_fisheye"),
+        DeclareLaunchArgument("enable_fps_log", default_value="false"),
+        DeclareLaunchArgument("reconnect_interval", default_value="2.0"),
         Node(
             package="fisheye_ros2",
             executable="read_camera_node.py",
@@ -28,6 +32,8 @@ def generate_launch_description():
                 "camera_height": camera_height,
                 "camera_width": camera_width,
                 "camera_frame_id": camera_frame_id,
+                "enable_fps_log": enable_fps_log,
+                "reconnect_interval": reconnect_interval,
             }],
         ),
     ])
