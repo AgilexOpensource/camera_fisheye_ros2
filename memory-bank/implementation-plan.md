@@ -25,8 +25,8 @@
 ## 阶段 4：ROS 2 节点集成
 
 - 以 `read_camera_node.py` 作为当前相机读取入口。
-- 节点通过 `camera_alias` 解析设备路径。
-- 通过 `read_camera.launch.py` 暴露 alias、帧率、分辨率和 frame id 参数。
+- 节点通过参数 `usb_path` 解析设备路径，不再读取 `cameras.yaml`。
+- 通过 `read_camera.launch.py` 的 `configurable_parameters` 暴露节点名、命名空间、usb_path、帧率、分辨率、frame id、话题、FPS 日志和重连参数。
 - 文档不得引用当前源码中不存在的旧节点、旧 launch 或旧参数 YAML。
 
 ## 阶段 5：验证

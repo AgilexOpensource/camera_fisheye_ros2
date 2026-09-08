@@ -19,66 +19,50 @@ from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import TransformBroadcaster
 
 try:
-    from .resolver import CameraResolver
+    from .scanner import CameraScanner
 except ImportError:
-    from resolver import CameraResolver
+    from scanner import CameraScanner
 
 
 class ReadCameraNode(Node):
 
     def __init__(self):
-        super().__init__(f"read_camera_node_{os.getpid()}")
+        super().__init__("read_camera_node")
 
-        self.declare_parameter("camera_alias", "fisheye")
-        self.camera_alias = self.get_parameter(
-            "camera_alias"
-        ).get_parameter_value().string_value
-
-        default_frame = self._safe_name(self.camera_alias)
-
+        self.declare_parameter("usb_path", "")
+        self.declare_parameter("camera_name", "camera_fisheye")
         self.declare_parameter("camera_fps", 30)
         self.declare_parameter("camera_height", 480)
         self.declare_parameter("camera_width", 640)
+        self.declare_parameter("camera_frame_id", "")
+        self.declare_parameter("image_topic", "")
+        self.declare_parameter("camera_info_topic", "")
         self.declare_parameter("enable_fps_log", False)
         self.declare_parameter("fps_log_interval", 1.0)
         self.declare_parameter("reconnect_interval", 2.0)
-        self.declare_parameter("camera_frame_id", default_frame)
-        self.camera_frame_id = str(
-            self.get_parameter("camera_frame_id").value
-        ).lstrip("/")
-        self.declare_parameter(
-            "image_topic",
-            f"/{self.camera_frame_id}/color/image_raw",
-        )
-        self.declare_parameter(
-            "camera_info_topic",
-            f"/{self.camera_frame_id}/color/camera_info",
-        )
 
-        self.camera_fps = int(
-            self.get_parameter("camera_fps").value
-        )
-        self.camera_height = int(
-            self.get_parameter("camera_height").value
-        )
-        self.camera_width = int(
-            self.get_parameter("camera_width").value
-        )
-        
-        self.image_topic = str(
-            self.get_parameter("image_topic").value
-        )
-        self.camera_info_topic = str(
-            self.get_parameter("camera_info_topic").value
+        self.usb_path = self._param_str("usb_path")
+        self.camera_name = self._safe_name(self._param_str("camera_name")) or "camera_fisheye"
+        self.camera_fps = self._param_int("camera_fps")
+        self.camera_height = self._param_int("camera_height")
+        self.camera_width = self._param_int("camera_width")
+
+        frame_id = self._param_str("camera_frame_id").lstrip("/")
+        self.camera_frame_id = frame_id or self.camera_name
+
+        image_topic = self._param_str("image_topic")
+        info_topic = self._param_str("camera_info_topic")
+        self.image_topic = image_topic or f"/{self.camera_frame_id}/color/image_raw"
+        self.camera_info_topic = (
+            info_topic or f"/{self.camera_frame_id}/color/camera_info"
         )
 
         self.bridge = CvBridge()
+        self.scanner = CameraScanner()
         self.cap = None
         self.timer = None
         self.lock_file = None
         self.video_device = None
-        self.resolver = CameraResolver()
-        self.usb_path = self.resolver.configured_usb_path(self.camera_alias)
         self.last_reconnect_attempt = 0.0
         self.read_failure_count = 0
         self.fps_logging_active = False
@@ -103,19 +87,30 @@ class ReadCameraNode(Node):
         )
         self.tf_broadcaster = TransformBroadcaster(self)
 
+    def _param_str(self, name: str) -> str:
+        return str(self.get_parameter(name).value).strip()
+
+    def _param_int(self, name: str) -> int:
+        return int(self.get_parameter(name).value)
+
+    def _param_float(self, name: str) -> float:
+        return float(self.get_parameter(name).value)
+
+    def _param_bool(self, name: str) -> bool:
+        value = self.get_parameter(name).value
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)):
+            return bool(value)
+        return str(value).strip().lower() in ("1", "true", "yes", "on")
+
     @staticmethod
     def _safe_name(value: str) -> str:
-        name = re.sub(r"[^A-Za-z0-9_]", "_", value.strip())
-        return name or "camera"
+        return re.sub(r"[^A-Za-z0-9_]", "_", value.strip())
 
-    @staticmethod
-    def _video_index(video_device: str) -> int | None:
-        match = re.fullmatch(r"/dev/video(\d+)", video_device)
-        return int(match.group(1)) if match else None
-
-    def _acquire_alias_lock(self) -> bool:
-        safe_alias = self._safe_name(self.camera_alias)
-        path = f"/tmp/fisheye_ros2_{safe_alias}.lock"
+    def _acquire_device_lock(self) -> bool:
+        safe_path = self._safe_name(self.usb_path) or "unknown"
+        path = f"/tmp/fisheye_ros2_{safe_path}.lock"
 
         self.lock_file = open(path, "w", encoding="utf-8")
 
@@ -123,8 +118,7 @@ class ReadCameraNode(Node):
             fcntl.flock(self.lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             self.get_logger().error(
-                f"camera_alias '{self.camera_alias}' is already running; "
-                f"usb_path={self.usb_path or 'unknown'}"
+                f"usb_path={self.usb_path} is already in use by another node"
             )
             return False
 
@@ -133,14 +127,13 @@ class ReadCameraNode(Node):
         return True
 
     def start(self) -> bool:
-        if not self._acquire_alias_lock():
+        if not self.usb_path:
+            self.get_logger().error(
+                "usb_path is required; use camera_scan.py list to find the current path"
+            )
             return False
 
-        self.usb_path = self.resolver.configured_usb_path(self.camera_alias)
-        if self.usb_path is None:
-            self.get_logger().error(
-                f"camera_alias '{self.camera_alias}' is not configured; usb_path=unknown"
-            )
+        if not self._acquire_device_lock():
             return False
 
         self.timer = self.create_timer(0.001, self.publish_frame)
@@ -171,7 +164,7 @@ class ReadCameraNode(Node):
         actual_height = int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         actual_fps = self.cap.get(cv2.CAP_PROP_FPS)
         self.get_logger().info(
-            f"alias='{self.camera_alias}' usb_path={self.usb_path} "
+            f"camera_name='{self.camera_name}' usb_path={self.usb_path} "
             f"device={video_device} opened: "
             f"{actual_width}x{actual_height} {fourcc} @ {actual_fps:.1f} FPS"
         )
@@ -181,23 +174,23 @@ class ReadCameraNode(Node):
 
     def _try_reconnect(self, force: bool = False) -> bool:
         now = time.monotonic()
-        interval = max(float(self.get_parameter("reconnect_interval").value), 0.1)
+        interval = max(self._param_float("reconnect_interval"), 0.1)
         if not force and now - self.last_reconnect_attempt < interval:
             return False
 
         self.last_reconnect_attempt = now
         self.get_logger().info(
-            f"reconnect attempt alias='{self.camera_alias}' usb_path={self.usb_path}"
+            f"reconnect attempt camera_name='{self.camera_name}' "
+            f"usb_path={self.usb_path}"
         )
-        camera = self.resolver.resolve_info(self.camera_alias)
+        camera = self.scanner.find_by_usb_path(self.usb_path)
         if camera is None:
             self.get_logger().warning(
-                f"camera not found alias='{self.camera_alias}' "
+                f"camera not found camera_name='{self.camera_name}' "
                 f"usb_path={self.usb_path}; retry in {interval:.1f}s"
             )
             return False
 
-        self.usb_path = camera.usb_path
         return self._open_camera(camera.device)
 
     def publish_frame(self) -> None:
@@ -243,7 +236,7 @@ class ReadCameraNode(Node):
         self.tf_broadcaster.sendTransform(tf_msg)
 
     def _update_fps_log(self) -> None:
-        enabled = bool(self.get_parameter("enable_fps_log").value)
+        enabled = self._param_bool("enable_fps_log")
         now = time.monotonic()
 
         if not enabled:
@@ -257,7 +250,7 @@ class ReadCameraNode(Node):
             return
 
         self.fps_frame_count += 1
-        interval = max(float(self.get_parameter("fps_log_interval").value), 0.1)
+        interval = max(self._param_float("fps_log_interval"), 0.1)
         elapsed = now - self.fps_window_start
         if elapsed >= interval:
             fps = self.fps_frame_count / elapsed

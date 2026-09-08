@@ -106,6 +106,15 @@
 - README 已同步更新中英文概述、配置示例、运行参数、QoS、FPS 日志、自动重连和故障排查说明。
 - `architecture.md`、`design-document.md`、`tech-stack.md`、`implementation-plan.md` 已同步当前运行机制。
 
+## 2026-09-08
+
+- `read_camera_node.py` 已改为通过 ROS 参数接收 `usb_path`、`camera_name`、分辨率、帧率、话题和重连配置，不再读取 `config/cameras.yaml`。
+- 设备解析改为 `CameraScanner.find_by_usb_path(usb_path)`；运行锁改为按 `usb_path` 互斥。
+- `read_camera.launch.py` 已改为 `configurable_parameters` 完整参数表，并用 `ParameterValue` 传入类型化节点参数。
+- launch 使用 `camera_name` 和 `camera_namespace` 设置节点名和命名空间。
+- README 中英文启动示例、参数表、话题和 FAQ 已同步为 `usb_path` 参数方案。
+- `architecture.md`、`design-document.md`、`implementation-plan.md`、`readme-guidelines.md` 已同步当前驱动边界。
+
 ## 当前验证状态
 
 - 此轮功能代码此前已通过 Python 语法检查和 `colcon build --packages-select fisheye_ros2`。

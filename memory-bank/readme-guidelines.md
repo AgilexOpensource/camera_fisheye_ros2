@@ -91,11 +91,11 @@ ROS 相关内容应至少包含：
 
 README 中应说明当前实际配置文件：
 
-- `config/cameras.yaml`：用于相机别名、扫描诊断、USB path 映射和 `read_camera_node.py` alias 解析。
+- `config/cameras.yaml`：用于相机别名、扫描诊断和 USB path 映射。相机节点不再读取该文件。
 
 README 应明确说明：
 
-- `read_camera_node.py` 通过 `camera_alias` 读取 `cameras.yaml` 并自动解析当前可 capture 的 `/dev/videoX`。
+- `read_camera_node.py` 通过参数 `usb_path` 自动解析当前可 capture 的 `/dev/videoX`。
 - `cameras.yaml` 不是 ROS parameter YAML，不要直接作为节点参数文件传入。
 - `cameras.yaml` 默认示例应只包含 DECXIN 鱼眼设备，不应包含普通 USB 摄像头。
 - 当前源码中不存在 `camera_fisheye.launch.py`、`fisheye_camera_node` 或 `config/camera_params.yaml` 时，README 不得引用这些入口。
@@ -105,10 +105,10 @@ README 应明确说明：
 
 涉及 `read_camera_node.py` 时，应说明：
 
-- 推荐参数是 `camera_alias`。
-- 支持多个不同 alias 节点同时运行。
-- 同一个 alias 重复启动时，后启动的节点会退出，不会顶替前一个节点。
-- launch 示例使用 `read_camera.launch.py camera_alias:=fisheye`。
+- 推荐参数是 `usb_path`，同时传入采集参数。
+- 支持多个不同 `usb_path` 节点同时运行。
+- 同一个 `usb_path` 重复启动时，后启动的节点会退出，不会顶替前一个节点。
+- launch 示例使用 `read_camera.launch.py usb_path:=1-10.1:1.0`。
 
 ## 语言风格
 
