@@ -11,6 +11,7 @@ install(PROGRAMS
     scripts/camera_scan.py
     scripts/camera_info_tools.py
     scripts/models.py
+    scripts/package_info.py
     scripts/read_camera_node.py
     scripts/resolver.py
     scripts/scanner.py

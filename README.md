@@ -68,6 +68,7 @@ fisheye-ros2/
     ├── camera_scan.py
     ├── camera_info_tools.py
     ├── models.py
+    ├── package_info.py
     ├── read_camera_node.py
     ├── resolver.py
     ├── scanner.py
@@ -352,6 +353,12 @@ Use launch:
 ros2 launch fisheye_ros2 read_camera.launch.py
 ```
 
+Startup logs print the package version from `package.xml`, for example `fisheye_ros2 v0.2.0a1`. Query the installed version without launching:
+
+```bash
+ros2 pkg xml fisheye_ros2 -t version
+```
+
 Pin a specific camera:
 
 ```bash
@@ -547,6 +554,7 @@ fisheye-ros2/
     ├── camera_scan.py
     ├── camera_info_tools.py
     ├── models.py
+    ├── package_info.py
     ├── read_camera_node.py
     ├── resolver.py
     ├── scanner.py
@@ -829,6 +837,12 @@ ros2 run fisheye_ros2 read_camera_node.py --ros-args \
 
 ```bash
 ros2 launch fisheye_ros2 read_camera.launch.py
+```
+
+启动日志会打印 `package.xml` 中的包版本，例如 `fisheye_ros2 v0.2.0a1`。不启动节点时也可以查询已安装版本：
+
+```bash
+ros2 pkg xml fisheye_ros2 -t version
 ```
 
 固定某一台相机：

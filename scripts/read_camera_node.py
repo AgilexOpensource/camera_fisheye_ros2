@@ -19,8 +19,10 @@ from sensor_msgs.msg import CameraInfo, Image
 from tf2_ros import TransformBroadcaster
 
 try:
+    from .package_info import installed_package_version
     from .scanner import CameraScanner
 except ImportError:
+    from package_info import installed_package_version
     from scanner import CameraScanner
 
 
@@ -88,6 +90,8 @@ class ReadCameraNode(Node):
             qos,
         )
         self.tf_broadcaster = TransformBroadcaster(self)
+        self.get_logger().info(
+            f"fisheye_ros2 v{installed_package_version('fisheye_ros2')}")
 
     def _param_str(self, name: str) -> str:
         return str(self.get_parameter(name).value).strip()
