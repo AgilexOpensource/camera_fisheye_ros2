@@ -76,6 +76,25 @@ class CameraScanner:
 
         return None
 
+    def select_default(self) -> CameraInfo | None:
+        """
+        Choose one current DECXIN fisheye camera.
+
+        One camera: return it.
+        Multiple cameras: return the numerically smallest /dev/videoN.
+        """
+
+        cameras = self.scan()
+        if not cameras:
+            return None
+
+        return min(cameras, key=lambda camera: self.video_index(camera.device))
+
+    @staticmethod
+    def video_index(device: str) -> int:
+        match = re.fullmatch(r"/dev/video(\d+)", device)
+        return int(match.group(1)) if match else 10**9
+
     ######################################################################
     # Private
     ######################################################################
