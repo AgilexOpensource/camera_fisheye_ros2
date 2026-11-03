@@ -26,10 +26,10 @@ except ImportError:
     from scanner import CameraScanner
 
 
-class ReadCameraNode(Node):
+class FisheyeCameraNode(Node):
 
     def __init__(self):
-        super().__init__("read_camera_node")
+        super().__init__("fisheye_camera_node")
 
         self.declare_parameter("usb_path", "")
         self.declare_parameter("camera_name", "camera_fisheye")
@@ -332,7 +332,7 @@ def main():
     signal.signal(signal.SIGTERM, signal_handler)
 
     rclpy.init()
-    node_instance = ReadCameraNode()
+    node_instance = FisheyeCameraNode()
 
     try:
         if not node_instance.start():

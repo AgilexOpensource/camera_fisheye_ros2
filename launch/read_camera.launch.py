@@ -73,7 +73,7 @@ def launch_setup(context):
     return [
         Node(
             package='fisheye_ros2',
-            executable='read_camera_node.py',
+            executable='fisheye_camera_node.py',
             name=LaunchConfiguration('camera_name'),
             namespace=LaunchConfiguration('camera_namespace'),
             output=LaunchConfiguration('output').perform(context),
