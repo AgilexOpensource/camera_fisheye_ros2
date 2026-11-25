@@ -11,19 +11,13 @@
 CameraScanner
   filter: DECXIN  CAMERA / 1bcf:2cd1
         |
-        v
-CameraInfo 列表
-        |
         +------------------+
         |                  |
         v                  v
-CameraYamlManager      CameraResolver
-         |                  |
-         v                  v
-config/cameras.yaml    alias -> /dev/videoX
-                           |
-                           v
-                 V4L2 capture + reconnect
+CameraYamlManager      usb_path ROS param
+(CLI / 诊断)                |
+        |                   v
+config/cameras.yaml    /dev/videoX + reconnect
                            |
                            v
                  Image / CameraInfo / TF
@@ -71,35 +65,32 @@ config/cameras.yaml    alias -> /dev/videoX
 
 ## `scripts/read_camera_node.py`
 
-负责按相机别名启动读取节点：
+负责按 ROS 参数启动读取节点：
 
-- 读取 ROS 参数 `camera_alias`。
-- 通过 `CameraResolver` 从 `config/cameras.yaml` 找到 alias 对应的 `usb_path`。
-- 扫描当前可 capture 的 DECXIN 鱼眼相机，解析实际 `/dev/videoX`。
+- 必填参数已改为可选：`usb_path` 为空时自动选择一台当前 DECXIN 鱼眼。
+- 通过 `CameraScanner.find_by_usb_path()` 或 `select_default()` 扫描当前可 capture 的 DECXIN 鱼眼相机，解析实际 `/dev/videoX`。
+- 自动选择规则：只有一台时打开它；多台时选择 `/dev/videoN` 编号更小的设备，并钉住该 `usb_path` 用于后续重连。
 - 使用 OpenCV 打开相机并发布图像、camera info 和 TF。
 - 使用 V4L2 后端按完整 `/dev/videoX` 路径打开设备，并请求 MJPG、配置分辨率和帧率。
 - 图像和 camera info 使用 `RELIABLE`、`VOLATILE`、深度 10 的 QoS。
-- 启动时设备未出现会保持节点运行，并按 `reconnect_interval` 重新解析 alias。
+- 启动时设备未出现会保持节点运行，并按 `reconnect_interval` 重新按 `usb_path` 扫描。
 - 连续 3 次读帧失败后释放设备并进入重连，设备恢复后继续发布。
 - 可通过 `enable_fps_log` 和 `fps_log_interval` 输出发布端实际 FPS。
 - 打开、失败、重连和 FPS 日志携带 `usb_path`，便于定位物理连接。
-- 使用 alias 锁防止同一个 alias 被多个节点重复打开；后启动节点会退出。
+- 使用 `usb_path` 锁防止同一设备被多个节点重复打开；后启动节点会退出。
 
 ## `launch/read_camera.launch.py`
 
-负责通过 launch 参数启动 `read_camera_node.py`：
+通过 `configurable_parameters` 启动 `read_camera_node.py`，参数包括：
 
-- `camera_alias`
-- `camera_fps`
-- `camera_height`
-- `camera_width`
-- `camera_frame_id`
-- `enable_fps_log`
-- `reconnect_interval`
+- `camera_name`、`camera_namespace`
+- `usb_path`
+- `camera_fps`、`camera_height`、`camera_width`
+- `camera_frame_id`、`image_topic`、`camera_info_topic`
+- `enable_fps_log`、`fps_log_interval`、`reconnect_interval`
+- `log_level`、`output`
 
-`fps_log_interval` 是节点参数，但当前 launch 文件未单独暴露，可通过直接运行节点或其它参数覆盖方式设置。
-
-该 launch 文件不直接传入 `cameras.yaml`，因为 `cameras.yaml` 是业务配置，不是 ROS parameter YAML。
+节点参数使用 `ParameterValue` 传入类型化 ROS 参数。该 launch 文件不读取 `cameras.yaml`。后续 manager 可以通过 Include 该文件并展开 YAML 中的 parameters。
 
 ## `scripts/camera_scan.py`
 
@@ -129,8 +120,8 @@ cameras:
 
 - `package.xml` 声明 ROS 2 运行依赖。
 - `CMakeLists.txt` 显式安装脚本、launch 和 config。
-- `read_camera_node.py` 通过 `camera_alias` 自动解析实际 `/dev/videoX` 后再打开设备。
-- 节点不会因已配置相机暂时离线而退出，而是按间隔重试；alias 未配置或 alias 锁冲突仍会启动失败。
+- `read_camera_node.py` 通过参数 `usb_path` 解析实际 `/dev/videoX` 后再打开设备；`usb_path` 为空时自动选择一台当前鱼眼。
+- 节点不会因相机暂时离线而退出，而是按间隔重试；指定 `usb_path` 时的设备锁冲突仍会启动失败。
 - 当前源码入口以 `read_camera_node.py` 和 `read_camera.launch.py` 为准。
 
 ## 关键约束

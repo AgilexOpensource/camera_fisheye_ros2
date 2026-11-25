@@ -868,3 +868,46 @@ AI 同步更新了 memory 中的 README 维护规范，明确后续 README 必�
 - 功能代码在此前实现阶段已通过 Python 语法检查。
 - 功能代码在此前实现阶段已通过 `colcon build --packages-select fisheye_ros2`。
 - 本轮已核对文档参数、默认值、launch 暴露范围、重连阈值、QoS 和中英文内容与当前未提交代码一致，并通过 `git diff --check`。
+
+## 2026-09-08
+
+### 用户提示词摘要
+
+用户要求先修改 `fisheye-ros2` 驱动，使用 ROS 参数传入多个参数，为后续拆出 manager 做准备。
+
+### AI 回答摘要
+
+驱动节点不再通过 `camera_alias` 读取 `cameras.yaml`，改为必填 `usb_path`，并由 launch 暴露完整参数表。扫描 CLI 仍保留，用于查找当前 USB Path。
+
+### 文件变更
+
+- `scripts/read_camera_node.py`
+- `launch/read_camera.launch.py`
+- `README.md`
+- `memory-bank/architecture.md`
+- `memory-bank/design-document.md`
+- `memory-bank/implementation-plan.md`
+- `memory-bank/readme-guidelines.md`
+- `memory-bank/progress.md`
+- `memory-bank/history.md`
+
+## 2026-09-08 17:22
+
+### 用户提示词摘要
+
+用户要求 `usb_path` 和其它部分参数为空时默认打开一台鱼眼：单台直接打开以便裸 launch，多台选择 `/dev/video*` 编号更小的设备，并且以前的功能保持不变。
+
+### AI 回答摘要
+
+节点在 `usb_path` 为空时自动选择当前 DECXIN 鱼眼；选定后钉住该 `usb_path` 做重连。传入 `usb_path` 时行为与上一轮相同。
+
+### 文件变更
+
+- `scripts/scanner.py`
+- `scripts/read_camera_node.py`
+- `launch/read_camera.launch.py`
+- `README.md`
+- `memory-bank/architecture.md`
+- `memory-bank/readme-guidelines.md`
+- `memory-bank/progress.md`
+- `memory-bank/history.md`

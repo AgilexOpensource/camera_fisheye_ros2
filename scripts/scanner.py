@@ -76,6 +76,25 @@ class CameraScanner:
 
         return None
 
+    def select_default(self) -> CameraInfo | None:
+        """
+        Choose one current DECXIN fisheye camera.
+
+        One camera: return it.
+        Multiple cameras: return the numerically smallest /dev/videoN.
+        """
+
+        cameras = self.scan()
+        if not cameras:
+            return None
+
+        return min(cameras, key=lambda camera: self.video_index(camera.device))
+
+    @staticmethod
+    def video_index(device: str) -> int:
+        match = re.fullmatch(r"/dev/video(\d+)", device)
+        return int(match.group(1)) if match else 10**9
+
     ######################################################################
     # Private
     ######################################################################
@@ -184,6 +203,10 @@ class CameraScanner:
     ######################################################################
 
     @staticmethod
+    def _normalize_product(product: str) -> str:
+        return " ".join(product.split())
+
+    @staticmethod
     def _is_fisheye_camera(
         product: str,
         vendor_id: str,
@@ -191,10 +214,13 @@ class CameraScanner:
     ) -> bool:
         """
         This package is dedicated to the DECXIN fisheye camera.
+
+        udev product strings may use one or two spaces after DECXIN.
         """
 
         return (
-            product.strip() == CameraScanner.FISHEYE_PRODUCT
+            CameraScanner._normalize_product(product)
+            == CameraScanner._normalize_product(CameraScanner.FISHEYE_PRODUCT)
             and vendor_id.lower() == CameraScanner.FISHEYE_VENDOR_ID
             and product_id.lower() == CameraScanner.FISHEYE_PRODUCT_ID
         )

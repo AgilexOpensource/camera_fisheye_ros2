@@ -20,7 +20,7 @@ Linux 下 USB 摄像头的 `/dev/videoX` 编号可能随插拔顺序、启动顺
 - 过滤非目标设备，只保留 Product 为 `DECXIN  CAMERA: DECXIN  CAMERA` 且 `VID:PID` 为 `1bcf:2cd1` 的设备。
 - 将设备稳定标识 `usb_path` 与用户定义别名绑定。
 - 将相机配置保存到 `config/cameras.yaml`。
-- 运行时通过别名解析当前实际 `/dev/videoX`。
+- 运行时通过 ROS 参数 `usb_path` 解析当前实际 `/dev/videoX`。
 - 提供诊断能力，检查配置相机是否在线。
 - 支持相机启动时离线和运行中断流后的自动重连。
 - 提供可开关的发布端 FPS 日志，并在关键运行日志中记录 `usb_path`。

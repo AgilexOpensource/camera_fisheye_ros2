@@ -9,7 +9,7 @@
 
 ## Overview
 
-`fisheye_ros2` is a ROS2 driver package for DECXIN USB fisheye cameras. It provides camera startup, image publishing, TF publishing, automatic reconnection, runtime FPS diagnostics, and fisheye camera scanning tools.
+`fisheye_ros2` is a ROS2 driver package for DECXIN USB fisheye cameras. It provides camera startup, image publishing, TF publishing, automatic reconnection, runtime FPS diagnostics, and fisheye camera scanning tools. The camera node takes ROS parameters such as `usb_path`, resolution, and frame rate; it does not read `config/cameras.yaml`.
 
 This package is dedicated to the following device and does not list other USB capture cameras:
 
@@ -63,12 +63,16 @@ fisheye-ros2/
 ├── config/
 │   └── cameras.yaml
 ├── launch/
-│   └── read_camera.launch.py
+│   ├── fisheye_camera_node.launch.py
+│   └── fisheye_camera_py.launch.py
+├── src/
+│   └── fisheye_camera_node.cpp
 └── scripts/
     ├── camera_scan.py
     ├── camera_info_tools.py
     ├── models.py
-    ├── read_camera_node.py
+    ├── package_info.py
+    ├── fisheye_camera_node.py
     ├── resolver.py
     ├── scanner.py
     ├── utils.py
@@ -101,8 +105,10 @@ python3 src/fisheye-ros2/scripts/camera_scan.py list
 ### 3. Start the Camera Node
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py camera_alias:=fisheye
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py
 ```
+
+With one DECXIN fisheye connected, this opens that camera. With more than one, it opens the numerically smallest `/dev/videoN`. To pin a specific camera, pass `usb_path` from `camera_scan.py list`.
 
 ## Scan DECXIN Fisheye Cameras
 
@@ -172,7 +178,7 @@ Why use it:
 
 Useful with:
 
-- `read_camera_node.py`: confirm that aliases in `config/cameras.yaml` resolve to current devices.
+- `fisheye_camera_node.py`: confirm the current `USB Path` before passing `usb_path` to the node.
 - `init`: list devices first, then generate alias configuration.
 - Startup troubleshooting: run `list` first when the camera node fails to start.
 
@@ -188,7 +194,7 @@ Why use it:
 
 - `/dev/videoX` can change with boot order or plug order, while `USB Path` is better for recording the physical USB connection.
 - An alias is easier to use and hand over than `/dev/videoX`; for example, use `fisheye` consistently for the fisheye camera.
-- The resulting configuration can be reused by `resolve`, `check`, `doctor`, and `read_camera_node.py`.
+- The resulting configuration can be reused by `resolve`, `check`, `doctor`, and `fisheye_camera_node.py`.
 
 Useful with:
 
@@ -270,7 +276,7 @@ Why use it:
 Useful with:
 
 - Shell variables: save the resolved result and pass it to other programs or debug scripts.
-- `read_camera_node.py`: confirm the current device for a `camera_alias` before startup.
+- `fisheye_camera_node.py`: confirm the current `/dev/videoX` for a `usb_path` before startup.
 - Deployment scripts: dynamically check the target alias before startup.
 
 Example:
@@ -280,7 +286,7 @@ VIDEO_DEV=$(ros2 run fisheye_ros2 camera_scan.py resolve fisheye)
 echo "$VIDEO_DEV"
 ```
 
-The recommended node `read_camera_node.py` uses `camera_alias`, so you usually do not need to pass `/dev/videoX` or a numeric device index manually.
+The recommended node `fisheye_camera_node.py` uses `usb_path`, so you usually do not need to pass `/dev/videoX` or a numeric device index manually.
 
 #### `doctor`
 
@@ -319,21 +325,23 @@ cameras:
 
 Description:
 
-- `fisheye` is the business alias used by `camera_alias:=fisheye` when starting the node.
+- `fisheye` is a business alias used by `camera_scan.py` for diagnostics and configuration.
 - `usb_path` is related to the physical USB port and may change after moving the camera to another port.
 - `product`, `vendor`, `vendor_id`, `product_id`, and `serial` come from udev information and are used for display, diagnostics, and assisted configuration updates.
-- `read_camera_node.py` reads `cameras.yaml` through `camera_alias`, then automatically finds the current capture-capable DECXIN fisheye `/dev/videoX`.
+- `fisheye_camera_node.py` does not read `cameras.yaml`. If `usb_path` is empty, the node auto-selects a current DECXIN fisheye camera. If `usb_path` is set, the node finds that capture-capable `/dev/videoX`.
 - `cameras.yaml` uses a normal business configuration structure and should not be passed directly to the node as a ROS parameter YAML.
 
 ## Start the Camera Node
 
-The recommended entry is `read_camera_node.py`. This node accepts `camera_alias`, reads `config/cameras.yaml`, finds the corresponding `usb_path`, scans current capture-capable DECXIN fisheye cameras, and resolves the real `/dev/videoX`.
+The recommended entry is `fisheye_camera_node.py`. This node takes ROS parameters. If `usb_path` is empty, it auto-selects a current capture-capable DECXIN fisheye camera; if `usb_path` is set, it opens that device.
 
 Run directly:
 
 ```bash
-ros2 run fisheye_ros2 read_camera_node.py --ros-args \
-  -p camera_alias:=fisheye \
+ros2 run fisheye_ros2 fisheye_camera_node.py --ros-args \
+  -r __node:=camera_fisheye \
+  -p usb_path:=1-10.1:1.0 \
+  -p camera_name:=camera_fisheye \
   -p camera_fps:=30 \
   -p camera_height:=480 \
   -p camera_width:=640 \
@@ -345,24 +353,41 @@ ros2 run fisheye_ros2 read_camera_node.py --ros-args \
 Use launch:
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py camera_alias:=fisheye
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py
+```
+
+Startup logs print the package version from `package.xml`, for example `fisheye_ros2 v0.2.0a1`. Query the installed version without launching:
+
+```bash
+ros2 pkg xml fisheye_ros2 -t version
+```
+
+Pin a specific camera:
+
+```bash
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py usb_path:=1-10.1:1.0
 ```
 
 Enable periodic publisher-side FPS logs when diagnosing frame rate:
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py \
-  camera_alias:=fisheye \
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py \
+  usb_path:=1-10.1:1.0 \
+  camera_name:=camera_fisheye \
   enable_fps_log:=true \
   reconnect_interval:=2.0
 ```
 
+When `usb_path` is omitted, replace nothing: one camera is opened automatically, and multiple cameras use the numerically smallest `/dev/videoN`. To pin a camera, copy `USB Path` from `camera_scan.py list`.
+
 Design rationale:
 
-- Users only need to remember a business alias such as `fisheye` and do not need to handle `/dev/videoX` changes manually.
-- The same configuration can be reused by `list`, `check`, `doctor`, `resolve`, and `read_camera_node.py`.
-- For multiple cameras, start multiple nodes with different `camera_alias` values.
-- If the configured camera is absent at startup or disconnects during operation, the node periodically resolves the alias again through its stable `usb_path` and resumes publishing after the device returns.
+- Empty optional parameters keep the previous defaults: `camera_name` is `camera_fisheye`, empty `camera_frame_id` and topics are derived from `camera_name`.
+- Empty `usb_path` auto-selects a DECXIN fisheye camera so `ros2 launch fisheye_ros2 fisheye_camera_node.launch.py` works with a single camera.
+- If several DECXIN fisheye cameras are connected, auto-select uses the numerically smallest `/dev/videoN`, then pins that camera's `usb_path` for reconnect.
+- Passing `usb_path` keeps the previous pinned-device behavior.
+- For multiple cameras with explicit placement, start multiple nodes with different `usb_path` and `camera_name` values.
+- If the camera is absent at startup or disconnects during operation, the node periodically scans again and resumes publishing after the device returns.
 
 Runtime behavior:
 
@@ -373,31 +398,35 @@ Runtime behavior:
 
 Duplicate startup policy:
 
-- Different aliases can run at the same time for multi-camera use.
-- If the same alias is already running, a later `read_camera_node.py` process detects the lock and exits. It does not replace the previous process and does not compete for the same camera.
-- The default node name includes the process ID to avoid identical node names in the ROS graph when multiple instances are running.
+- Different `usb_path` values can run at the same time for multi-camera use.
+- If the same `usb_path` is already running, a later `fisheye_camera_node.py` process detects the lock and exits. It does not replace the previous process and does not compete for the same camera.
+- Launch sets the ROS node name from `camera_name`, default `camera_fisheye`.
 
 ## Node Parameters
 
 | Parameter | Default | Description |
 | --- | --- | --- |
-| `camera_alias` | `fisheye` | Camera alias in `config/cameras.yaml` |
+| `usb_path` | empty | Stable USB path used to resolve `/dev/videoX`; empty auto-selects one DECXIN fisheye camera |
+| `camera_name` | `camera_fisheye` | Launch node name and default TF frame prefix |
+| `camera_namespace` | empty | Launch-only ROS namespace |
 | `camera_fps` | `30` | Camera capture frame rate |
 | `camera_height` | `480` | Image height |
 | `camera_width` | `640` | Image width |
-| `camera_frame_id` | Alias name | Camera TF frame prefix; launch default is `camera_fisheye` |
-| `image_topic` | `/<alias>/color/image_raw` | Image topic |
-| `camera_info_topic` | `/<alias>/color/camera_info` | Camera info topic |
+| `camera_frame_id` | `camera_name` | Camera TF frame prefix; empty uses `camera_name` |
+| `image_topic` | `/<frame>/color/image_raw` | Image topic; empty uses the frame-based default |
+| `camera_info_topic` | `/<frame>/color/camera_info` | Camera info topic; empty uses the frame-based default |
 | `enable_fps_log` | `false` | Enable periodic publisher-side FPS logs; exposed by the launch file |
 | `fps_log_interval` | `1.0` | FPS log interval in seconds; minimum effective value is `0.1` |
 | `reconnect_interval` | `2.0` | Device resolution retry interval in seconds; minimum effective value is `0.1`; exposed by the launch file |
+| `log_level` | `info` | Launch-only node log level |
+| `output` | `screen` | Launch-only node output |
 
 ## Published Topics and TF
 
 | Type | Name | Description |
 | --- | --- | --- |
-| Topic | `/<alias>/color/image_raw` | Color image data, message type `sensor_msgs/msg/Image` |
-| Topic | `/<alias>/color/camera_info` | Camera information, message type `sensor_msgs/msg/CameraInfo` |
+| Topic | `/<camera_frame_id>/color/image_raw` | Color image data, message type `sensor_msgs/msg/Image` |
+| Topic | `/<camera_frame_id>/color/camera_info` | Camera information, message type `sensor_msgs/msg/CameraInfo` |
 | TF | `<camera_frame_id>` -> `<camera_frame_id>_color` | Camera color frame relation periodically published by the node |
 
 ## FAQ
@@ -413,29 +442,29 @@ source install/setup.bash
 
 ### The Node Cannot Open the Camera After Startup
 
-If the alias exists in `config/cameras.yaml`, the node remains running and retries at `reconnect_interval`. Check the `reconnect attempt`, `camera not found`, and `failed to open` logs, which include the configured `usb_path`.
+If `usb_path` is provided, the node remains running and retries that path at `reconnect_interval`. If `usb_path` is empty, the node auto-selects a current camera and retries until one appears. Check the `reconnect attempt`, `camera not found`, and `failed to open` logs.
 
 Also check:
 
-- Whether `camera_alias` exists in `config/cameras.yaml`.
-- Run `ros2 run fisheye_ros2 camera_scan.py resolve fisheye` to confirm that the alias resolves to the current real `/dev/videoX`.
+- Whether `usb_path` matches the current `USB Path` from `camera_scan.py list`, if you passed one.
 - Whether the camera is occupied by another program.
 - Whether the camera supports the configured resolution and frame rate.
 - Whether the current user has permission to access `/dev/videoX`.
 
-After the device becomes available again at the configured `usb_path`, publishing resumes automatically. If the camera was moved to another physical USB port, update `config/cameras.yaml` first.
+After the device becomes available again at the configured `usb_path`, publishing resumes automatically. If the camera was moved to another physical USB port, pass the new `usb_path`.
 
-### `camera_alias` Cannot Find a Camera
+### `usb_path` Cannot Find a Camera
 
 Check:
 
-- Whether the alias exists in `config/cameras.yaml`.
 - Run `ros2 run fisheye_ros2 camera_scan.py list` to confirm whether the corresponding `USB Path` is currently online.
-- If the camera was moved to another USB port, run `camera_scan.py init` and choose add or overwrite, or use `update` to repair `usb_path`.
+- If the camera was moved to another USB port, copy the new `USB Path` into the launch or node parameter.
+- If `usb_path` is empty, the node auto-selects one camera: the only DECXIN fisheye if there is one, otherwise the numerically smallest `/dev/videoN`.
+- If you passed `usb_path`, copy the current `USB Path` from `camera_scan.py list`.
 
-### Starting the Same Alias More Than Once
+### Starting the Same `usb_path` More Than Once
 
-`read_camera_node.py` creates a runtime lock for each alias. If the same alias is already running, later startup exits and does not replace the previous node. Different aliases can run at the same time.
+`fisheye_camera_node.py` creates a runtime lock for each `usb_path`. If the same path is already running, later startup exits and does not replace the previous node. Different `usb_path` values can run at the same time.
 
 ### `/dev/videoX` Changes After Reboot
 
@@ -469,7 +498,7 @@ If multiple DECXIN fisheye cameras have the same model and no unique serial numb
 
 ## 概述
 
-`fisheye_ros2` 是一个面向 DECXIN USB 鱼眼相机的 ROS2 驱动包，提供相机启动、图像发布、TF 发布、自动重连、运行时 FPS 诊断，以及鱼眼相机扫描工具。
+`fisheye_ros2` 是一个面向 DECXIN USB 鱼眼相机的 ROS2 驱动包，提供相机启动、图像发布、TF 发布、自动重连、运行时 FPS 诊断，以及鱼眼相机扫描工具。相机节点通过 ROS 参数接收 `usb_path`、分辨率和帧率等配置，不再读取 `config/cameras.yaml`。
 
 该包专用于以下设备，不再显示其它 USB capture 摄像头：
 
@@ -523,12 +552,16 @@ fisheye-ros2/
 ├── config/
 │   └── cameras.yaml
 ├── launch/
-│   └── read_camera.launch.py
+│   ├── fisheye_camera_node.launch.py
+│   └── fisheye_camera_py.launch.py
+├── src/
+│   └── fisheye_camera_node.cpp
 └── scripts/
     ├── camera_scan.py
     ├── camera_info_tools.py
     ├── models.py
-    ├── read_camera_node.py
+    ├── package_info.py
+    ├── fisheye_camera_node.py
     ├── resolver.py
     ├── scanner.py
     ├── utils.py
@@ -561,8 +594,10 @@ python3 src/fisheye-ros2/scripts/camera_scan.py list
 ### 3. 启动相机节点
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py camera_alias:=fisheye
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py
 ```
+
+只连接一台 DECXIN 鱼眼时，这条命令会打开那台相机。连接多台时，打开 `/dev/videoN` 编号更小的那台。需要固定某台相机时，把 `camera_scan.py list` 中的 `usb_path` 传进去。
 
 ## 扫描 DECXIN 鱼眼相机
 
@@ -632,7 +667,7 @@ ros2 run fisheye_ros2 camera_scan.py list
 
 适合结合：
 
-- 和 `read_camera_node.py` 结合：确认 `config/cameras.yaml` 中的 alias 能解析到当前真实设备。
+- 和 `fisheye_camera_node.py` 结合：启动前确认当前 `USB Path`，再把它作为 `usb_path` 传给节点。
 - 和 `init` 结合：先用 `list` 确认设备，再用 `init` 生成别名配置。
 - 和启动排障结合：相机节点启动失败时，先用 `list` 确认目标设备是否存在。
 
@@ -730,7 +765,7 @@ ros2 run fisheye_ros2 camera_scan.py resolve fisheye
 适合结合：
 
 - 和 shell 变量结合：把解析结果保存为变量后传给其它程序或调试脚本。
-- 和 `read_camera_node.py` 结合：启动前确认 `camera_alias` 对应的当前设备。
+- 和 `fisheye_camera_node.py` 结合：启动前确认 `usb_path` 对应的当前 `/dev/videoX`。
 - 和部署脚本结合：启动前动态检查目标 alias 对应的设备。
 
 示例：
@@ -740,7 +775,7 @@ VIDEO_DEV=$(ros2 run fisheye_ros2 camera_scan.py resolve fisheye)
 echo "$VIDEO_DEV"
 ```
 
-当前推荐节点 `read_camera_node.py` 使用 `camera_alias`，一般不需要手动传入 `/dev/videoX` 或数字编号。
+当前推荐节点 `fisheye_camera_node.py` 使用 `usb_path`，一般不需要手动传入 `/dev/videoX` 或数字编号。
 
 #### `doctor`
 
@@ -779,21 +814,23 @@ cameras:
 
 说明：
 
-- `fisheye` 是业务 alias，启动节点时通过 `camera_alias:=fisheye` 使用。
+- `fisheye` 是业务 alias，供 `camera_scan.py` 做诊断和配置使用。
 - `usb_path` 和物理 USB 口相关，更换 USB 口后可能变化。
 - `product`、`vendor`、`vendor_id`、`product_id`、`serial` 来自 udev 信息，用于展示、诊断和辅助更新配置。
-- `read_camera_node.py` 使用 `camera_alias` 读取 `cameras.yaml`，再自动查找当前可 capture 的 DECXIN 鱼眼 `/dev/videoX`。
+- `fisheye_camera_node.py` 不再读取 `cameras.yaml`。`usb_path` 为空时自动选择当前 DECXIN 鱼眼；传入 `usb_path` 时按该路径查找当前可 capture 的 `/dev/videoX`。
 - `cameras.yaml` 使用普通业务结构，不直接作为 ROS parameter YAML 传给节点。
 
 ## 启动相机节点
 
-推荐使用 `read_camera_node.py`。该节点输入 `camera_alias`，程序内部读取 `config/cameras.yaml`，根据 alias 找到对应 `usb_path`，再扫描当前可 capture 的 DECXIN 鱼眼相机并解析实际 `/dev/videoX`。
+推荐使用 `fisheye_camera_node.py`。该节点通过 ROS 参数接收配置。`usb_path` 为空时自动选择当前可 capture 的 DECXIN 鱼眼；传入 `usb_path` 时打开对应设备。
 
 直接运行：
 
 ```bash
-ros2 run fisheye_ros2 read_camera_node.py --ros-args \
-  -p camera_alias:=fisheye \
+ros2 run fisheye_ros2 fisheye_camera_node.py --ros-args \
+  -r __node:=camera_fisheye \
+  -p usb_path:=1-10.1:1.0 \
+  -p camera_name:=camera_fisheye \
   -p camera_fps:=30 \
   -p camera_height:=480 \
   -p camera_width:=640 \
@@ -805,24 +842,41 @@ ros2 run fisheye_ros2 read_camera_node.py --ros-args \
 使用 launch：
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py camera_alias:=fisheye
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py
+```
+
+启动日志会打印 `package.xml` 中的包版本，例如 `fisheye_ros2 v0.2.0a1`。不启动节点时也可以查询已安装版本：
+
+```bash
+ros2 pkg xml fisheye_ros2 -t version
+```
+
+固定某一台相机：
+
+```bash
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py usb_path:=1-10.1:1.0
 ```
 
 排查帧率时，可开启发布端周期 FPS 日志：
 
 ```bash
-ros2 launch fisheye_ros2 read_camera.launch.py \
-  camera_alias:=fisheye \
+ros2 launch fisheye_ros2 fisheye_camera_node.launch.py \
+  usb_path:=1-10.1:1.0 \
+  camera_name:=camera_fisheye \
   enable_fps_log:=true \
   reconnect_interval:=2.0
 ```
 
+省略 `usb_path` 时无需替换：只有一台相机会自动打开，多台则使用 `/dev/videoN` 编号更小的那台。需要固定相机时，从 `camera_scan.py list` 复制 `USB Path`。
+
 为什么这样设计：
 
-- 用户只需要记住 `fisheye` 这样的业务 alias，不需要手动处理 `/dev/videoX` 变化。
-- 同一个配置可被 `list`、`check`、`doctor`、`resolve` 和 `read_camera_node.py` 复用。
-- 多相机时可以启动多个节点，每个节点传入不同 `camera_alias`。
-- 配置中的相机在启动时未接入或运行中断开时，节点会根据稳定的 `usb_path` 周期性重新解析 alias，并在设备恢复后继续发布。
+- 其它可选参数为空时仍使用原来的默认值：`camera_name` 为 `camera_fisheye`，空的 `camera_frame_id` 和话题由 `camera_name` 推导。
+- `usb_path` 为空时自动选择 DECXIN 鱼眼，因此可以直接运行 `ros2 launch fisheye_ros2 fisheye_camera_node.launch.py`。
+- 同时接入多台 DECXIN 鱼眼时，自动选择 `/dev/videoN` 编号更小的设备，并钉住该相机的 `usb_path` 用于重连。
+- 传入 `usb_path` 时保持原来的固定设备行为。
+- 需要按位置启动多相机时，为每个节点传入不同的 `usb_path` 和 `camera_name`。
+- 相机在启动时未接入或运行中断开时，节点会周期性重新扫描，并在设备恢复后继续发布。
 
 运行行为：
 
@@ -833,31 +887,35 @@ ros2 launch fisheye_ros2 read_camera.launch.py \
 
 重复启动策略：
 
-- 不同 alias 可以同时运行，用于多相机。
-- 同一个 alias 已运行时，后启动的 `read_camera_node.py` 会检测到锁并退出，不会顶替前一个节点，也不会抢占同一个相机。
-- 节点默认名带进程 ID，避免多个实例在 ROS graph 中使用完全相同的节点名。
+- 不同 `usb_path` 可以同时运行，用于多相机。
+- 同一个 `usb_path` 已运行时，后启动的 `fisheye_camera_node.py` 会检测到锁并退出，不会顶替前一个节点，也不会抢占同一个相机。
+- launch 使用 `camera_name` 作为 ROS 节点名，默认值为 `camera_fisheye`。
 
 ## 节点参数
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
-| `camera_alias` | `fisheye` | `config/cameras.yaml` 中的相机别名 |
+| `usb_path` | 空 | 用于解析 `/dev/videoX` 的稳定 USB 路径；为空时自动选择一台 DECXIN 鱼眼 |
+| `camera_name` | `camera_fisheye` | launch 节点名，并作为默认 TF frame 前缀 |
+| `camera_namespace` | 空 | 仅 launch 使用的 ROS 命名空间 |
 | `camera_fps` | `30` | 相机采集帧率 |
 | `camera_height` | `480` | 图像高度 |
 | `camera_width` | `640` | 图像宽度 |
-| `camera_frame_id` | alias 名称 | 相机 TF frame 前缀；launch 默认值为 `camera_fisheye` |
-| `image_topic` | `/<alias>/color/image_raw` | 图像话题 |
-| `camera_info_topic` | `/<alias>/color/camera_info` | 相机信息话题 |
+| `camera_frame_id` | `camera_name` | 相机 TF frame 前缀；为空时使用 `camera_name` |
+| `image_topic` | `/<frame>/color/image_raw` | 图像话题；为空时使用基于 frame 的默认值 |
+| `camera_info_topic` | `/<frame>/color/camera_info` | 相机信息话题；为空时使用基于 frame 的默认值 |
 | `enable_fps_log` | `false` | 开启发布端周期 FPS 日志；launch 已暴露该参数 |
 | `fps_log_interval` | `1.0` | FPS 日志间隔，单位为秒，实际最小值为 `0.1` |
 | `reconnect_interval` | `2.0` | 重新解析设备的重试间隔，单位为秒，实际最小值为 `0.1`；launch 已暴露该参数 |
+| `log_level` | `info` | 仅 launch 使用的节点日志等级 |
+| `output` | `screen` | 仅 launch 使用的节点输出方式 |
 
 ## 发布话题和 TF
 
 | 类型 | 名称 | 说明 |
 | --- | --- | --- |
-| Topic | `/<alias>/color/image_raw` | 彩色图像数据，消息类型 `sensor_msgs/msg/Image` |
-| Topic | `/<alias>/color/camera_info` | 相机信息，消息类型 `sensor_msgs/msg/CameraInfo` |
+| Topic | `/<camera_frame_id>/color/image_raw` | 彩色图像数据，消息类型 `sensor_msgs/msg/Image` |
+| Topic | `/<camera_frame_id>/color/camera_info` | 相机信息，消息类型 `sensor_msgs/msg/CameraInfo` |
 | TF | `<camera_frame_id>` -> `<camera_frame_id>_color` | 相机颜色帧关系，由节点周期发布 |
 
 ## 常见问题
@@ -873,29 +931,29 @@ source install/setup.bash
 
 ### 节点启动后无法打开相机
 
-如果 alias 存在于 `config/cameras.yaml`，节点会保持运行并按照 `reconnect_interval` 重试。可检查包含配置 `usb_path` 的 `reconnect attempt`、`camera not found` 和 `failed to open` 日志。
+如果提供了 `usb_path`，节点会保持运行并按照 `reconnect_interval` 重试该路径。如果 `usb_path` 为空，节点会自动选择当前相机，并在设备出现前持续重试。可检查 `reconnect attempt`、`camera not found` 和 `failed to open` 日志。
 
 还应检查：
 
-- `camera_alias` 是否存在于 `config/cameras.yaml`。
-- 执行 `ros2 run fisheye_ros2 camera_scan.py resolve fisheye`，确认 alias 能解析到当前实际 `/dev/videoX`。
+- 如果传入了 `usb_path`，它是否与 `camera_scan.py list` 中的当前 `USB Path` 一致。
 - 相机是否被其它程序占用。
 - 相机是否支持当前设置的分辨率和帧率。
 - 当前用户是否有访问 `/dev/videoX` 的权限。
 
-设备重新出现在配置的 `usb_path` 后，节点会自动恢复发布。如果相机换到了其它物理 USB 口，需要先更新 `config/cameras.yaml`。
+设备重新出现在配置的 `usb_path` 后，节点会自动恢复发布。如果相机换到了其它物理 USB 口，需要传入新的 `usb_path`。
 
-### `camera_alias` 找不到相机
+### `usb_path` 找不到相机
 
 检查：
 
-- `config/cameras.yaml` 中是否存在该 alias。
 - 执行 `ros2 run fisheye_ros2 camera_scan.py list`，确认对应 `USB Path` 当前是否在线。
-- 如果相机换过 USB 口，执行 `camera_scan.py init` 选择新增或覆盖，或使用 `update` 修复 `usb_path`。
+- 如果相机换过 USB 口，把新的 `USB Path` 写入 launch 或节点参数。
+- 如果 `usb_path` 为空，节点会自动选择一台相机：只有一台 DECXIN 鱼眼时打开它，多台时打开 `/dev/videoN` 编号更小的那台。
+- 如果传入了 `usb_path`，从 `camera_scan.py list` 复制当前 `USB Path`。
 
-### 同一个 alias 重复启动
+### 同一个 `usb_path` 重复启动
 
-`read_camera_node.py` 会为每个 alias 创建运行锁。同一个 alias 已运行时，后启动的节点会退出，不会顶替前一个节点。不同 alias 可以同时运行。
+`fisheye_camera_node.py` 会为每个 `usb_path` 创建运行锁。同一个路径已运行时，后启动的节点会退出，不会顶替前一个节点。不同 `usb_path` 可以同时运行。
 
 ### `/dev/videoX` 重启后变化
 
